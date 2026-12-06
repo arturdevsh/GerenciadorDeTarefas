@@ -3,10 +3,9 @@ import globals from 'globals'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
-import { prototype } from 'postcss/lib/previous-map'
 
 export default [
-    { ignores: ['dist'] },
+    { ignores: ['dist', 'server'] },
     {
         files: ['**/*.{js,jsx}'],
         languageOptions: {
@@ -35,7 +34,7 @@ export default [
                 { allowConstantExport: true },
             ],
             // 'react-refresh/no-unused-vars': 'warn',
-            react/prop-types: 'off',
+            'react/prop-types': 'off',
         },
     },
 ]

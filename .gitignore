@@ -23,3 +23,10 @@ dist-ssr
 *.sln
 *.sw?
 server/.env
+
+# Segredos: nunca commitar
+.env
+.env.*
+!.env.example
+server/certs
+*.pem

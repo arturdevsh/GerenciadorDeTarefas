@@ -2,40 +2,47 @@ import express from 'express'
 import bcrypt from 'bcrypt'
 import { query } from '../db.js'
 import { signToken } from '../middleware/auth.js'
+import {
+    isValidEmail,
+    isValidPassword,
+    isValidUsername,
+} from '../validation.js'
 
 const router = express.Router()
 
+const BCRYPT_ROUNDS = 12
+
+// Hash "falso" usado quando o usuário não existe, para o login demorar
+// o mesmo tempo nos dois casos (evita descobrir usuários pelo tempo de resposta)
+const DUMMY_HASH = bcrypt.hashSync('senha-inexistente-para-timing', BCRYPT_ROUNDS)
+
 // Cadastro de usuário (username + email + senha)
 router.post('/signup', async (req, res) => {
-    const { username, email, password } = req.body
+    const { username, password } = req.body
+    const email =
+        typeof req.body.email === 'string'
+            ? req.body.email.trim().toLowerCase()
+            : req.body.email
 
-    if (!username || !email || !password) {
+    if (!isValidUsername(username)) {
+        return res.status(400).json({
+            error: 'Usuário deve ter de 3 a 30 caracteres (letras, números, _ . -)',
+        })
+    }
+    if (!isValidEmail(email)) {
+        return res.status(400).json({ error: 'Email inválido' })
+    }
+    if (!isValidPassword(password)) {
         return res
             .status(400)
-            .json({ error: 'Usuário, email e senha são obrigatórios' })
+            .json({ error: 'A senha deve ter pelo menos 8 caracteres' })
     }
 
     try {
-        const existingUser = await query(
-            'SELECT id FROM users WHERE username = $1',
-            [username]
-        )
-        if (existingUser.rowCount > 0) {
-            return res
-                .status(409)
-                .json({ error: 'Nome de usuário já cadastrado' })
-        }
+        const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS)
 
-        const existingEmail = await query(
-            'SELECT id FROM users WHERE email = $1',
-            [email]
-        )
-        if (existingEmail.rowCount > 0) {
-            return res.status(409).json({ error: 'Email já cadastrado' })
-        }
-
-        const passwordHash = await bcrypt.hash(password, 10)
-
+        // A restrição UNIQUE do banco é quem garante que não há duplicados,
+        // mesmo com dois cadastros chegando ao mesmo tempo
         const result = await query(
             'INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username, email',
             [username, email, passwordHash]
@@ -46,6 +53,11 @@ router.post('/signup', async (req, res) => {
 
         res.status(201).json({ user, token })
     } catch (error) {
+        if (error.code === '23505') {
+            return res
+                .status(409)
+                .json({ error: 'Nome de usuário ou email já cadastrado' })
+        }
         console.error(error)
         res.status(500).json({ error: 'Erro ao cadastrar usuário' })
     }
@@ -55,7 +67,12 @@ router.post('/signup', async (req, res) => {
 router.post('/login', async (req, res) => {
     const { identifier, password } = req.body
 
-    if (!identifier || !password) {
+    if (
+        typeof identifier !== 'string' ||
+        typeof password !== 'string' ||
+        !identifier ||
+        !password
+    ) {
         return res
             .status(400)
             .json({ error: 'Nome de usuário/email e senha são obrigatórios' })
@@ -63,27 +80,20 @@ router.post('/login', async (req, res) => {
 
     try {
         const result = await query(
-            'SELECT id, username, email, password_hash FROM users WHERE username = $1 OR email = $1',
-            [identifier]
+            'SELECT id, username, email, password_hash FROM users WHERE username = $1 OR email = $2',
+            [identifier, identifier.trim().toLowerCase()]
         )
         const user = result.rows[0]
 
-        if (!user) {
-            return res.status(401).json({ error: 'Credenciais inválidas' })
-        }
-
         const passwordMatches = await bcrypt.compare(
             password,
-            user.password_hash
+            user ? user.password_hash : DUMMY_HASH
         )
-        if (!passwordMatches) {
+
+        // Mesma mensagem para "usuário não existe" e "senha errada"
+        if (!user || !passwordMatches) {
             return res.status(401).json({ error: 'Credenciais inválidas' })
         }
-
-        // Se existirem tarefas sem dono (user_id NULL), atribui ao usuário ao logar pela primeira vez
-        await query('UPDATE tasks SET user_id = $1 WHERE user_id IS NULL', [
-            user.id,
-        ])
 
         const token = signToken(user)
         res.json({
