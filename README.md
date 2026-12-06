@@ -7,6 +7,8 @@ Lista de tarefas com cadastro e login. Cada usuário só vê as próprias tarefa
 - **Autenticação:** senha com bcrypt e token JWT (HS256, expira em 7 dias)
 - **Segurança:** helmet, CORS restrito, rate limit no login, validação de entrada, queries parametrizadas
 
+**No ar:** https://gerenciador-de-tarefas-eta-smoky.vercel.app · Passo a passo do deploy: [docs/DEPLOY.md](docs/DEPLOY.md)
+
 ## Rodando localmente
 
 ```bash
