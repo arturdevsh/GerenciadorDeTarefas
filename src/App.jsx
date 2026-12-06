@@ -87,9 +87,15 @@ function AuthForm({ mode, setMode, onLogin, onSignup }) {
     )
 }
 
+// Em produção a URL da API PRECISA vir da variável VITE_API_URL (definida na Vercel).
+// O fallback para localhost só vale no `npm run dev`.
 const apiBaseUrl =
     import.meta.env.VITE_API_URL ||
-    `${window.location.protocol}//localhost:4000/`
+    (import.meta.env.DEV ? 'http://localhost:4000' : '')
+
+if (!apiBaseUrl) {
+    console.error('VITE_API_URL não definida: o front não sabe onde está a API.')
+}
 
 const api = axios.create({
     baseURL: apiBaseUrl,
@@ -107,13 +113,31 @@ api.interceptors.request.use((config) => {
     return config
 })
 
+// Token expirado ou inválido: limpa a sessão e volta para a tela de login
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const isAuthRoute = error.config?.url?.startsWith('/auth')
+        if (error.response?.status === 401 && !isAuthRoute) {
+            localStorage.removeItem('user')
+            localStorage.removeItem('token')
+            window.location.href = '/'
+        }
+        return Promise.reject(error)
+    }
+)
+
 function App() {
     const [tasks, setTasks] = useState([])
     const [user, setUser] = useState(() => {
         const saved = localStorage.getItem('user')
         const token = localStorage.getItem('token')
         if (!saved || !token) return null
-        return JSON.parse(saved)
+        try {
+            return JSON.parse(saved)
+        } catch {
+            return null
+        }
     })
     const [authMode, setAuthMode] = useState('login')
     const navigate = useNavigate()
@@ -153,8 +177,8 @@ function App() {
             })
             saveAuth(response.data.user, response.data.token)
         } catch (error) {
-            console.log('Erro ao cadastrar usuário:', error)
-            alert(error.response?.data?.error || '')
+            console.error('Erro ao cadastrar usuário:', error)
+            alert(error.response?.data?.error || 'Falha no cadastro.')
         }
     }
 
