@@ -1,16 +1,16 @@
 import pg from 'pg'
-import dotenv from 'dotenv'
+import { config } from './config.js'
 
 const { Pool } = pg
-dotenv.config()
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: config.databaseUrl,
+    // Bancos gerenciados (Neon, Supabase, RDS) exigem conexão criptografada
+    ssl: config.databaseSsl ? { rejectUnauthorized: true } : undefined,
 })
 
 export async function query(text, params) {
-    const res = await pool.query(text, params)
-    return res
+    return pool.query(text, params)
 }
 
 export default pool
