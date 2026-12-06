@@ -1,0 +1,27 @@
+# Blueprint do Render: cria a API automaticamente a partir deste arquivo.
+# Render > New > Blueprint > escolha este repositório.
+services:
+  - type: web
+    name: tarefas-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: node index.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Cole a connection string do Neon quando o Render pedir
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      # O Render gera um segredo aleatório e forte sozinho
+      - key: JWT_SECRET
+        generateValue: true
+      # URL do front na Vercel (ex.: https://gerenciador-de-tarefas.vercel.app)
+      - key: CORS_ORIGIN
+        sync: false
+      - key: TRUST_PROXY
+        value: "true"
